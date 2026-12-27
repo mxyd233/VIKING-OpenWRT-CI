@@ -1,0 +1,5 @@
+# fake-flow 集成（SYNC-NOTES 决定 7）；kmod-tun 已在 GENERAL.txt
+CONFIG_PACKAGE_fakeflow=y
+CONFIG_PACKAGE_luci-app-fakeflow=y
+CONFIG_PACKAGE_kmod-sched-bpf=y
+CONFIG_PACKAGE_kmod-dummy=y
