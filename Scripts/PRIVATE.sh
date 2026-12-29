@@ -21,15 +21,17 @@ if [ -n "$GITHUB_ENV" ]; then
 fi
 
 # ---------- 决定 8：easytier 版本自动跟随最新 release（下限 2.7.2） ----------
-# easytier/Makefile 无 PKG_SOURCE_URL（Build/Prepare 里写死 wget），UPDATE_VERSION 解析不了；
-# 故直接改 version.mk（EASYTIER_VERSION 为核心包与 UI 的唯一版本源）。
-# 2026-12-29 修订：首次运行时 runner 上 API 查询静默失败（疑似限流），固件拿到了仓库自带的 2.7.0。
-# 现设钉定下限 ET_FLOOR：查询成功且附件存在则跟随最新；任一环节失败则回退 ET_FLOOR，
-# 并打印原因，便于在构建日志 Custom Packages 步骤里排查。
+# 源已换成 dong50252409/luci-app-easytier（version.mk 钉 2.7.2，下载源仍为官方 release）；
+# 本块继续做自动跟随 + 下限兜底双保险。easytier/Makefile 无 PKG_SOURCE_URL（Build/Prepare
+# 里写死 wget），UPDATE_VERSION 解析不了，故直接改 version.mk（核心包与 UI 的唯一版本源）。
+# 2026-12-29 二次修订：首次兜底后固件仍是 2.7.0 且日志无从排查（守卫失败时静默跳过），
+# 现打印克隆 HEAD、version.mk 改前/改后值，守卫失败也显式报一行。
+ET_REPO_DIR="package/luci-app-easytier"
 ET_FLOOR=2.7.2
 ET_TARGET=$ET_FLOOR
 ET_REASON=''
-if [ -f package/luci-app-easytier/version.mk ]; then
+if [ -f "$ET_REPO_DIR/version.mk" ]; then
+	echo "easytier: 克隆 HEAD=$(git -C "$ET_REPO_DIR" rev-parse --short HEAD 2>/dev/null || echo '?')，version.mk 改前: $(grep -E '^EASYTIER_VERSION=' "$ET_REPO_DIR/version.mk" 2>/dev/null || echo '无')"
 	ET_TAG=$(curl -sL --max-time 30 https://api.github.com/repos/EasyTier/EasyTier/releases/latest | jq -r '.tag_name // empty' 2>/dev/null || true)
 	ET_VER=${ET_TAG#v}
 	if echo "$ET_VER" | grep -qE '^[0-9]+(\.[0-9]+)*$'; then
@@ -43,12 +45,15 @@ if [ -f package/luci-app-easytier/version.mk ]; then
 	else
 		ET_REASON="最新 tag 查询失败（返回 '${ET_TAG:-空}'）"
 	fi
-	sed -i "s/^EASYTIER_VERSION=.*/EASYTIER_VERSION=${ET_TARGET}/" package/luci-app-easytier/version.mk
+	sed -i "s/^EASYTIER_VERSION=.*/EASYTIER_VERSION=${ET_TARGET}/" "$ET_REPO_DIR/version.mk"
 	if [ -n "$ET_REASON" ]; then
 		echo "easytier: ${ET_REASON}，回退钉定版本 ${ET_TARGET}"
 	else
-		echo "easytier: version.mk -> ${ET_TARGET} (${ET_TAG})"
+		echo "easytier: 跟随最新 release ${ET_TAG}"
 	fi
+	echo "easytier: version.mk 改后: $(grep -E '^EASYTIER_VERSION=' "$ET_REPO_DIR/version.mk" 2>/dev/null || echo '无')"
+else
+	echo "easytier: 未找到 $ET_REPO_DIR/version.mk，跳过版本改写（请检查 UPDATE_PACKAGE easytier 克隆）"
 fi
 
 # ---------- xray-core 版本下限兜底（2026-12-29） ----------

@@ -62,7 +62,10 @@ UPDATE_PACKAGE "openclash" "vernesong/OpenClash" "dev" "pkg"
 UPDATE_PACKAGE "passwall" "Openwrt-Passwall/openwrt-passwall" "main" "pkg"
 UPDATE_PACKAGE "passwall2" "Openwrt-Passwall/openwrt-passwall2" "main" "pkg"
 
-UPDATE_PACKAGE "easytier" "EasyTier/luci-app-easytier" "main"
+# easytier 源换成官方 fork dong50252409/luci-app-easytier：version.mk 直接钉 2.7.2，
+# 下载源仍是官方 EasyTier/EasyTier release（已核验 Makefile wget 地址未变），跟随官方 0 behind。
+# PRIVATE.sh 里另有自动跟随最新 + 2.7.2 下限兜底双保险。
+UPDATE_PACKAGE "easytier" "dong50252409/luci-app-easytier" "main"
 UPDATE_PACKAGE "qmodem" "FUjr/QModem" "main"
 UPDATE_PACKAGE "viking" "VIKINGYFY/packages" "main" "" "gecoosac miniupnpd sing-box homeproxy luci-app-timewol luci-app-upnp luci-app-wolplus luci-app-wolultra"
 
