@@ -20,10 +20,15 @@ if [ -n "$GITHUB_ENV" ]; then
 	echo "FAKEFLOW_SRC=$FF_SRC" >> "$GITHUB_ENV"
 fi
 
-# ---------- 决定 8：easytier 版本自动跟随最新 release ----------
+# ---------- 决定 8：easytier 版本自动跟随最新 release（下限 2.7.2） ----------
 # easytier/Makefile 无 PKG_SOURCE_URL（Build/Prepare 里写死 wget），UPDATE_VERSION 解析不了；
 # 故直接改 version.mk（EASYTIER_VERSION 为核心包与 UI 的唯一版本源）。
-# 任一环节失败都保留仓库自带版本，不中断构建。
+# 2026-12-29 修订：首次运行时 runner 上 API 查询静默失败（疑似限流），固件拿到了仓库自带的 2.7.0。
+# 现设钉定下限 ET_FLOOR：查询成功且附件存在则跟随最新；任一环节失败则回退 ET_FLOOR，
+# 并打印原因，便于在构建日志 Custom Packages 步骤里排查。
+ET_FLOOR=2.7.2
+ET_TARGET=$ET_FLOOR
+ET_REASON=''
 if [ -f package/luci-app-easytier/version.mk ]; then
 	ET_TAG=$(curl -sL --max-time 30 https://api.github.com/repos/EasyTier/EasyTier/releases/latest | jq -r '.tag_name // empty' 2>/dev/null || true)
 	ET_VER=${ET_TAG#v}
@@ -31,12 +36,17 @@ if [ -f package/luci-app-easytier/version.mk ]; then
 		# 按 Makefile 的下载命名校验 aarch64 附件存在，防止构建期 wget 失败
 		ET_CODE=$(curl -sL --max-time 30 -o /dev/null -w '%{http_code}' "https://github.com/EasyTier/EasyTier/releases/download/${ET_TAG}/easytier-linux-aarch64-v${ET_VER}.zip" || true)
 		if [ "$ET_CODE" = '200' ]; then
-			sed -i "s/^EASYTIER_VERSION=.*/EASYTIER_VERSION=${ET_VER}/" package/luci-app-easytier/version.mk
-			echo "easytier: version.mk -> ${ET_VER} (${ET_TAG})"
+			ET_TARGET=$ET_VER
 		else
-			echo "easytier: ${ET_TAG} 的 aarch64 附件检查未通过（HTTP ${ET_CODE:-无响应}），保留 version.mk"
+			ET_REASON="${ET_TAG} 的 aarch64 附件检查未通过（HTTP ${ET_CODE:-无响应}）"
 		fi
 	else
-		echo "easytier: 最新 tag 查询失败（${ET_TAG:-空}），保留 version.mk"
+		ET_REASON="最新 tag 查询失败（返回 '${ET_TAG:-空}'）"
+	fi
+	sed -i "s/^EASYTIER_VERSION=.*/EASYTIER_VERSION=${ET_TARGET}/" package/luci-app-easytier/version.mk
+	if [ -n "$ET_REASON" ]; then
+		echo "easytier: ${ET_REASON}，回退钉定版本 ${ET_TARGET}"
+	else
+		echo "easytier: version.mk -> ${ET_TARGET} (${ET_TAG})"
 	fi
 fi
