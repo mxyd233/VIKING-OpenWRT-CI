@@ -50,3 +50,32 @@ if [ -f package/luci-app-easytier/version.mk ]; then
 		echo "easytier: version.mk -> ${ET_TARGET} (${ET_TAG})"
 	fi
 fi
+
+# ---------- xray-core 版本下限兜底（2026-12-29） ----------
+# passwall main 分支生成新形态 freedom 配置，要求 Xray >= 26.12.22；feed 钉 26.11.9，
+# UPDATE_VERSION "xray-core" 在 runner 上可能因 API 限流静默失败（同 easytier 的教训）。
+# 此处校验：若构建时 xray-core 仍低于 XR_FLOOR，强制升到 XR_FLOOR 并重算源码包哈希。
+XR_FILE="./feeds/packages/net/xray-core/Makefile"
+XR_FLOOR=26.12.22
+if [ -f "$XR_FILE" ]; then
+	XR_CUR=$(grep -Po 'PKG_VERSION:=\K.*' "$XR_FILE" 2>/dev/null || echo 0)
+	if ! printf '%s\n%s\n' "$XR_FLOOR" "$XR_CUR" | sort -V -C 2>/dev/null; then
+		# 先落盘再算哈希：runner 为 bash -e -o pipefail，裸管道失败会中断构建；
+		# 下载失败时保留 XR_HASH 为空，走下面的「保留当前版本」分支。
+		XR_HASH=''
+		XR_TMP="${TMPDIR:-/tmp}/xray-core-${XR_FLOOR}-floor-check.tar.gz"
+		if curl -sL --max-time 120 -o "$XR_TMP" "https://codeload.github.com/XTLS/Xray-core/tar.gz/v${XR_FLOOR}?" 2>/dev/null && [ -s "$XR_TMP" ]; then
+			XR_HASH=$(sha256sum "$XR_TMP" | cut -d ' ' -f 1)
+		fi
+		rm -f "$XR_TMP"
+		if [ ${#XR_HASH} -eq 64 ]; then
+			sed -i "s/^PKG_VERSION:=.*/PKG_VERSION:=${XR_FLOOR}/" "$XR_FILE"
+			sed -i "s/^PKG_HASH:=.*/PKG_HASH:=${XR_HASH}/" "$XR_FILE"
+			echo "xray-core: ${XR_CUR} 低于下限，强制升至 ${XR_FLOOR}（哈希已重算）"
+		else
+			echo "xray-core: 下限版本源码包下载失败，保留 ${XR_CUR}（passwall 可能报版本错误）"
+		fi
+	else
+		echo "xray-core: 当前版本 ${XR_CUR} >= 下限 ${XR_FLOOR}，无需处理"
+	fi
+fi

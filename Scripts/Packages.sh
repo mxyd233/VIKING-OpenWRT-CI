@@ -155,6 +155,9 @@ UPDATE_VERSION() {
 #UPDATE_VERSION "软件包名" "测试版，true，可选，默认为否"
 #UPDATE_VERSION "sing-box"
 UPDATE_VERSION "easytier"
+# passwall main 分支的新形态 freedom 配置要求 Xray >= 26.12.22，feed 只钉到 26.11.9；
+# 自动跟随 XTLS/Xray-core 最新 release（API 失败时由 PRIVATE.sh 的 26.12.22 下限兜底）
+UPDATE_VERSION "xray-core"
 
 #引入私有扩展脚本
 if [ -f "$GITHUB_WORKSPACE/Scripts/PRIVATE.sh" ]; then
