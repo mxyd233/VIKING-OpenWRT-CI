@@ -100,6 +100,17 @@ MIGRATE_RUST_PACKAGE_HELPERS() {
 }
 MIGRATE_RUST_PACKAGE_HELPERS
 
+# Keep the generated vendor archive hash in sync with cargo-vendor's output.
+SHADOWSOCKS_RUST_MAKEFILE="./feeds/packages/net/shadowsocks-rust/Makefile"
+if [ -f "$SHADOWSOCKS_RUST_MAKEFILE" ] \
+	&& grep -Fqx 'PKG_VERSION:=1.24.0' "$SHADOWSOCKS_RUST_MAKEFILE" \
+	&& grep -Fqx 'PKG_SOURCE_PROTO:=cargo-vendor-github' "$SHADOWSOCKS_RUST_MAKEFILE" \
+	&& grep -Fqx 'PKG_VENDOR_HASH:=a89865d1c5203de1b732017dd032e85f943d1592e8d3152eb7d2c4f3fca387bf' "$SHADOWSOCKS_RUST_MAKEFILE" \
+	&& grep -Fqx 'PKG_HASH:=27ab5b2afac5dbd037e08767efada6ca38a6a64e72ce05358f7ca7fe9e4ca895' "$SHADOWSOCKS_RUST_MAKEFILE"; then
+	sed -i 's/^PKG_HASH:=27ab5b2afac5dbd037e08767efada6ca38a6a64e72ce05358f7ca7fe9e4ca895$/PKG_HASH:=542396b6facd6af130920fe792a57df2c6d8be08e5eadcf5e87806ee4d6c30f9/' "$SHADOWSOCKS_RUST_MAKEFILE"
+	echo "Updated stale shadowsocks-rust 1.24.0 vendor archive hash."
+fi
+
 #更新软件包版本
 UPDATE_VERSION() {
 	local PKG_NAME=$1
